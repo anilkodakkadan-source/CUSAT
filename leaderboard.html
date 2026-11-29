@@ -1,16 +1,521 @@
-<!doctype html><html><head><base target="_top"><meta name="viewport" content="width=device-width,initial-scale=1"><style>
-body{font:15px Arial;background:#f3f6fa;color:#172033;margin:0}.wrap{max-width:1100px;margin:25px auto;padding:0 14px}.card{background:white;padding:18px;border:1px solid #dfe6ef;border-radius:14px;margin:14px 0}h1{color:#17365d}input,button{font:inherit;padding:10px;border:1px solid #cbd5e1;border-radius:8px}button{background:#17365d;color:white;border:0;cursor:pointer}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.stat{background:#edf3f9;padding:14px;border-radius:9px}.stat b{display:block;font-size:24px;margin-top:5px}table{width:100%;border-collapse:collapse}td,th{padding:9px;border-bottom:1px solid #e5eaf0;text-align:left;font-size:13px}th{background:#edf2f8}.scroll{overflow:auto;max-height:65vh}.hidden{display:none}.muted{color:#68758a}@media(max-width:600px){.stats{grid-template-columns:1fr}}</style></head><body><div class="wrap">
-<h1>शब्दज्ञान प्रतियोगिता | Word Power</h1><p class="muted">Administrator dashboard — private access</p>
-<div id="login" class="card"><h3>Admin login</h3><div class="row"><input id="pw" type="password" placeholder="Administrator password"><button onclick="login()">Login</button></div><p id="err"></p></div>
-<div id="dash" class="hidden"><div class="card"><div class="row"><h3 style="flex:1">Overview</h3><button onclick="refresh()">Refresh</button><button onclick="csv()">Download CSV</button></div><div class="stats"><div class="stat">Registered<b id="reg">0</b></div><div class="stat">Completed<b id="done">0</b></div><div class="stat">In progress<b id="prog">0</b></div></div></div>
-<div class="card"><h3>Quiz settings</h3><div class="row">Questions <input id="n" type="number" min="1" style="width:75px"> Seconds/question <input id="sec" type="number" min="5" max="300" style="width:75px"><label><input id="open" type="checkbox"> Quiz open</label><button onclick="save()">Save</button></div><p id="msg" class="muted"></p></div>
-<div class="card"><h3>Leaderboard</h3><div class="scroll"><table><thead><tr><th>Rank</th><th>Name</th><th>Course</th><th>Mobile</th><th>Score</th><th>Correct</th><th>Wrong</th><th>Unanswered</th><th>Accuracy</th><th>Avg sec</th><th>Total sec</th></tr></thead><tbody id="rows"></tbody></table></div><p class="muted">Tie-break: score, accuracy, then lower average response time.</p></div></div></div>
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Word Power - Administrator Leaderboard</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+  margin:0;
+  font-family:Arial,sans-serif;
+  background:#f1f5f9;
+  color:#1e293b;
+}
+header{
+  background:#12345a;
+  color:white;
+  padding:25px 16px;
+  text-align:center;
+}
+header h1{margin:0 0 8px;font-size:25px}
+header p{margin:0;color:#dbeafe}
+.container{
+  max-width:1100px;
+  margin:25px auto;
+  padding:0 15px;
+}
+.cards{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(180px,1fr));
+  gap:15px;
+}
+.card{
+  background:white;
+  padding:22px;
+  border-radius:12px;
+  box-shadow:0 2px 8px #00000012;
+}
+.card h3{
+  margin:0;
+  color:#64748b;
+  font-size:14px;
+}
+.number{
+  font-size:30px;
+  font-weight:bold;
+  margin-top:12px;
+  color:#12345a;
+}
+.panel{
+  background:white;
+  padding:20px;
+  border-radius:12px;
+  margin-top:22px;
+  box-shadow:0 2px 8px #00000012;
+}
+.panel h2{margin-top:0}
+.actions{
+  display:flex;
+  flex-wrap:wrap;
+  gap:10px;
+  margin:18px 0;
+}
+button{
+  border:0;
+  border-radius:7px;
+  padding:11px 18px;
+  background:#12345a;
+  color:white;
+  cursor:pointer;
+  font-size:14px;
+}
+button:hover{background:#24598a}
+button:disabled{opacity:.5;cursor:wait}
+table{
+  width:100%;
+  border-collapse:collapse;
+  min-width:750px;
+}
+th,td{
+  padding:12px 10px;
+  border-bottom:1px solid #e2e8f0;
+  text-align:left;
+  font-size:14px;
+}
+th{
+  background:#eaf1f8;
+  color:#12345a;
+}
+.table-wrap{overflow-x:auto}
+.status{
+  margin:15px 0;
+  color:#64748b;
+  font-size:14px;
+}
+.settings{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(180px,1fr));
+  gap:12px;
+}
+.setting{
+  background:#f1f5f9;
+  padding:15px;
+  border-radius:8px;
+}
+.setting strong{display:block;margin-top:8px}
+.footer{
+  text-align:center;
+  color:#64748b;
+  padding:25px;
+  font-size:13px;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <h1>शब्दज्ञान प्रतियोगिता</h1>
+  <h2>WORD POWER – ADMINISTRATOR LEADERBOARD</h2>
+  <p>Town Official Language Implementation Committee</p>
+</header>
+
+<div class="container">
+
+  <div class="cards">
+
+    <div class="card">
+      <h3>Registered Participants</h3>
+      <div class="number" id="registered">--</div>
+    </div>
+
+    <div class="card">
+      <h3>Completed</h3>
+      <div class="number" id="completed">--</div>
+    </div>
+
+    <div class="card">
+      <h3>In Progress</h3>
+      <div class="number" id="progress">--</div>
+    </div>
+
+  </div>
+
+  <div class="panel">
+
+    <h2>Administrator Leaderboard</h2>
+
+    <div class="actions">
+      <button id="refreshBtn" onclick="loadData()">
+        ↻ Refresh Leaderboard
+      </button>
+
+      <button onclick="downloadCSV()">
+        Download CSV
+      </button>
+    </div>
+
+    <div class="status" id="status">
+      Connecting to Google Sheets...
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Rank</th>
+            <th>Participant</th>
+            <th>Course</th>
+            <th>Score</th>
+            <th>Correct</th>
+            <th>Wrong</th>
+            <th>Unanswered</th>
+            <th>Accuracy</th>
+            <th>Time (sec)</th>
+          </tr>
+        </thead>
+
+        <tbody id="leaderboard">
+          <tr>
+            <td colspan="9">Loading...</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+  </div>
+
+  <div class="panel">
+
+    <h2>Quiz Settings</h2>
+
+    <div class="settings">
+
+      <div class="setting">
+        Questions per attempt
+        <strong id="questions">--</strong>
+      </div>
+
+      <div class="setting">
+        Seconds per question
+        <strong id="seconds">--</strong>
+      </div>
+
+      <div class="setting">
+        Quiz status
+        <strong id="quizStatus">--</strong>
+      </div>
+
+    </div>
+
+    <p class="status">
+      Settings are displayed in read-only mode.
+    </p>
+
+  </div>
+
+</div>
+
+<div class="footer">
+  Word Power | Administrator Dashboard
+</div>
+
+<!-- Hidden communication iframe -->
+<iframe
+  name="backendFrame"
+  id="backendFrame"
+  style="display:none">
+</iframe>
+
 <script>
-let token='',dataRows=[];
-function login(){google.script.run.withSuccessHandler(t=>{token=t;document.getElementById('login').classList.add('hidden');document.getElementById('dash').classList.remove('hidden');refresh();loadSettings();}).withFailureHandler(e=>document.getElementById('err').textContent=e.message).adminLogin(document.getElementById('pw').value);}
-function refresh(){google.script.run.withSuccessHandler(d=>{reg.textContent=d.registered;done.textContent=d.completed;prog.textContent=d.inProgress;dataRows=d.rows;rows.innerHTML=d.rows.map(r=>`<tr><td>${r.Rank}</td><td>${esc(r.Name)}</td><td>${esc(r.Course)}</td><td>${esc(r.Mobile)}</td><td>${r.Score}</td><td>${r.Correct}</td><td>${r.Wrong}</td><td>${r.Unanswered}</td><td>${r.Accuracy}%</td><td>${r.AverageSeconds}</td><td>${r.TotalSeconds}</td></tr>`).join('');}).withFailureHandler(e=>alert(e.message)).adminData(token);}
-function loadSettings(){google.script.run.withSuccessHandler(s=>{n.value=s.QUESTIONS_PER_ATTEMPT;sec.value=s.SECONDS_PER_QUESTION;open.checked=String(s.QUIZ_OPEN).toUpperCase()==='TRUE';}).adminSettings(token);}
-function save(){google.script.run.withSuccessHandler(()=>msg.textContent='Settings saved.').withFailureHandler(e=>msg.textContent=e.message).adminSave(token,{QUESTIONS_PER_ATTEMPT:n.value,SECONDS_PER_QUESTION:sec.value,QUIZ_OPEN:open.checked?'TRUE':'FALSE'});}
-function csv(){let c=['Rank','Name','Course','Mobile','Score','Correct','Wrong','Unanswered','Accuracy','AverageSeconds','TotalSeconds'];let lines=[c.join(',')].concat(dataRows.map(r=>c.map(k=>'"'+String(r[k]??'').replace(/"/g,'""')+'"').join(',')));let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\\ufeff'+lines.join('\\r\\n')],{type:'text/csv;charset=utf-8'}));a.download='word-power-leaderboard.csv';a.click();}
-function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-</script></body></html>
+
+const API =
+'https://script.google.com/macros/s/AKfycbz3VOgGuNx-QaybnQhoA0yPENyxOL4DvqXM0KrQbt4ljf8jKidEe2n6xi8LPvrukAIzmw/exec';
+
+let leaderboardData = [];
+
+let pendingRequests = {};
+
+function requestBackend(action) {
+
+  return new Promise((resolve,reject)=>{
+
+    const requestId =
+      'wp_' + Date.now() + '_' +
+      Math.random().toString(36).slice(2);
+
+    const iframe =
+      document.getElementById('backendFrame');
+
+    const form = document.createElement('form');
+
+    form.method = 'POST';
+    form.action = API;
+    form.target = 'backendFrame';
+    form.style.display = 'none';
+
+    const input = document.createElement('input');
+
+    input.type = 'hidden';
+    input.name = 'payload';
+
+    input.value = JSON.stringify({
+      action: action,
+      requestId: requestId
+    });
+
+    form.appendChild(input);
+
+    pendingRequests[requestId] = {
+      resolve: resolve,
+      reject: reject,
+      source: iframe.contentWindow
+    };
+
+    document.body.appendChild(form);
+
+    form.submit();
+
+    form.remove();
+
+    setTimeout(()=>{
+
+      if(pendingRequests[requestId]){
+
+        delete pendingRequests[requestId];
+
+        reject(
+          new Error('Server response timed out. Please refresh.')
+        );
+
+      }
+
+    },30000);
+
+  });
+
+}
+
+// Receive response from Apps Script
+
+window.addEventListener('message',function(event){
+
+  const msg = event.data;
+
+  if(!msg || !msg.requestId || !msg.result) return;
+
+  const pending = pendingRequests[msg.requestId];
+
+  if(!pending) return;
+
+  if(event.source !== pending.source) return;
+
+  delete pendingRequests[msg.requestId];
+
+  if(msg.result.ok){
+
+    pending.resolve(msg.result.data);
+
+  }else{
+
+    pending.reject(
+      new Error(msg.result.error || 'Server error')
+    );
+
+  }
+
+});
+
+// Load leaderboard
+
+async function loadData(){
+
+  const btn = document.getElementById('refreshBtn');
+
+  btn.disabled = true;
+
+  document.getElementById('status').textContent =
+    'Retrieving latest results...';
+
+  try{
+
+    const data = await requestBackend('adminData');
+
+    leaderboardData = data.rows || [];
+
+    document.getElementById('registered').textContent =
+      data.registered;
+
+    document.getElementById('completed').textContent =
+      data.completed;
+
+    document.getElementById('progress').textContent =
+      data.inProgress;
+
+    renderTable();
+
+    document.getElementById('status').textContent =
+      'Successfully updated: ' + new Date().toLocaleString();
+
+    await loadSettings();
+
+  }catch(error){
+
+    document.getElementById('status').textContent =
+      'Error: ' + error.message;
+
+    document.getElementById('leaderboard').innerHTML =
+      '<tr><td colspan="9">Unable to load leaderboard. Please try again.</td></tr>';
+
+  }finally{
+
+    btn.disabled = false;
+
+  }
+
+}
+
+// Display results
+
+function renderTable(){
+
+  const tbody =
+    document.getElementById('leaderboard');
+
+  if(!leaderboardData.length){
+
+    tbody.innerHTML =
+      '<tr><td colspan="9">No completed participants yet.</td></tr>';
+
+    return;
+  }
+
+  tbody.innerHTML = leaderboardData.map(r=>`
+
+    <tr>
+      <td><strong>${escapeHTML(r.Rank)}</strong></td>
+      <td>${escapeHTML(r.Name)}</td>
+      <td>${escapeHTML(r.Course)}</td>
+      <td><strong>${escapeHTML(r.Score)}</strong></td>
+      <td>${escapeHTML(r.Correct)}</td>
+      <td>${escapeHTML(r.Wrong)}</td>
+      <td>${escapeHTML(r.Unanswered)}</td>
+      <td>${escapeHTML(r.Accuracy)}%</td>
+      <td>${escapeHTML(r.TotalSeconds)}</td>
+    </tr>
+
+  `).join('');
+
+}
+
+// Prevent HTML injection
+
+function escapeHTML(value){
+
+  return String(value ?? '').replace(/[&<>"']/g,c=>({
+    '&':'&amp;',
+    '<':'&lt;',
+    '>':'&gt;',
+    '"':'&quot;',
+    "'":'&#39;'
+  })[c]);
+
+}
+
+// Load settings
+
+async function loadSettings(){
+
+  try{
+
+    const s = await requestBackend('adminSettings');
+
+    document.getElementById('questions').textContent =
+      s.QUESTIONS_PER_ATTEMPT || '--';
+
+    document.getElementById('seconds').textContent =
+      s.SECONDS_PER_QUESTION || '--';
+
+    document.getElementById('quizStatus').textContent =
+      String(s.QUIZ_OPEN).toUpperCase() === 'TRUE'
+      ? 'OPEN'
+      : 'CLOSED';
+
+  }catch(error){
+
+    console.error('Settings:',error);
+
+  }
+
+}
+
+// CSV download
+
+function downloadCSV(){
+
+  if(!leaderboardData.length){
+
+    alert('No leaderboard data available.');
+
+    return;
+  }
+
+  const headers = [
+    'Rank',
+    'Name',
+    'Course',
+    'Score',
+    'Correct',
+    'Wrong',
+    'Unanswered',
+    'Accuracy',
+    'TotalSeconds',
+    'AverageSeconds'
+  ];
+
+  const rows = leaderboardData.map(r=>
+    headers.map(h=>csvEscape(r[h]))
+  );
+
+  const csv = [
+    headers.join(','),
+    ...rows.map(r=>r.join(','))
+  ].join('\r\n');
+
+  const blob = new Blob(
+    ['\uFEFF' + csv],
+    {type:'text/csv;charset=utf-8;'}
+  );
+
+  const url = URL.createObjectURL(blob);
+
+  const a = document.createElement('a');
+
+  a.href = url;
+  a.download = 'Word_Power_Leaderboard.csv';
+
+  a.click();
+
+  URL.revokeObjectURL(url);
+
+}
+
+function csvEscape(value){
+
+  return '"' +
+    String(value ?? '').replace(/"/g,'""') +
+    '"';
+
+}
+
+// Initial loading
+
+loadData();
+
+</script>
+
+</body>
+</html>
